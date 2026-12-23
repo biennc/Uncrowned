@@ -1,0 +1,100 @@
+{
+  "baseline_marta_2y": {
+    "mayor": "marta",
+    "tax": 1,
+    "days": 56,
+    "policy": true
+  },
+  "tobin_2y": {
+    "mayor": "tobin",
+    "tax": 1,
+    "days": 56,
+    "policy": true
+  },
+  "rurik_2y": {
+    "mayor": "rurik",
+    "tax": 1,
+    "days": 56,
+    "policy": true
+  },
+  "tax_high_2y": {
+    "mayor": "marta",
+    "tax": 2,
+    "days": 56,
+    "policy": true
+  },
+  "tax_low_2y": {
+    "mayor": "marta",
+    "tax": 0,
+    "days": 56,
+    "policy": true
+  },
+  "neglect_marta_2y": {
+    "mayor": "marta",
+    "tax": 1,
+    "days": 56,
+    "policy": false
+  },
+  "baseline_marta_5y": {
+    "mayor": "marta",
+    "tax": 1,
+    "days": 140,
+    "policy": true
+  },
+  "theocracy_marta_2y": {
+    "mayor": "marta",
+    "tax": 1,
+    "days": 56,
+    "policy": true,
+    "profile": "church"
+  },
+  "farm_2y": {
+    "mayor": "marta",
+    "tax": 1,
+    "days": 56,
+    "policy": true,
+    "profile": "farm"
+  },
+  "trade_2y": {
+    "mayor": "tobin",
+    "tax": 1,
+    "days": 56,
+    "policy": true,
+    "profile": "trade"
+  },
+  "military_2y": {
+    "mayor": "rurik",
+    "tax": 1,
+    "days": 56,
+    "policy": true,
+    "profile": "military"
+  },
+  "seasonal_tax_2y": {
+    "mayor": "marta",
+    "tax": 1,
+    "days": 56,
+    "policy": true,
+    "profile": "seasonal_tax"
+  },
+  "alder_2y": {
+    "mayor": "marta",
+    "tax": 1,
+    "days": 56,
+    "policy": true,
+    "profile": "alder"
+  },
+  "council_2y": {
+    "mayor": "marta",
+    "tax": 1,
+    "days": 56,
+    "policy": true,
+    "profile": "council"
+  },
+  "novice_2y": {
+    "mayor": "marta",
+    "tax": 1,
+    "days": 56,
+    "policy": true,
+    "profile": "novice"
+  }
+}
