@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Mùa gặt · The Uncrowned Lord</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="icon" href="data:,">
+  <script defer src="./harvest.bundle.js"></script>
+</head>
+<body>
+  <canvas id="stage" aria-label="Cảnh 3D đồng lúa, người gùi lúa và kho lương. Kéo để xoay và cuộn để thu phóng."></canvas>
+  <header>
+    <div class="plaque" aria-label="Mùa gặt">
+      <svg class="grain" viewBox="0 0 32 36" aria-hidden="true">
+        <path d="M16 34V8M16 26C9 26 6 21 6 17c6 0 10 4 10 9Zm0 0c7 0 10-5 10-9-6 0-10 4-10 9ZM16 17C9 16 6 12 6 8c6 0 10 4 10 9Zm0 0C23 16 26 12 26 8c-6 0-10 4-10 9Zm0-6c4-4 3-8 0-10-3 2-4 6 0 10Z"/>
+      </svg>
+      <span>Mùa gặt<small id="activity">Đang gùi lúa</small></span>
+    </div>
+    <div class="tools panel">
+      <button id="play" aria-label="Tạm dừng" title="Tạm dừng (Space)">
+        <svg viewBox="0 0 24 24"><path id="playIcon" d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button id="speed" aria-label="Đổi tốc độ" title="Tốc độ phát">1×</button>
+      <span class="divider"></span>
+      <button id="screen" aria-label="Toàn màn hình" title="Toàn màn hình">
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg>
+      </button>
+    </div>
+  </header>
+  <footer>
+    <div class="hint">Kéo để xoay <i></i> Cuộn để thu phóng</div>
+    <nav class="panel" aria-label="Góc nhìn">
+      <button data-view="all" title="Toàn cảnh (1)" aria-pressed="true">
+        <svg viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+        Toàn cảnh
+      </button>
+      <button data-view="field" title="Ruộng lúa (2)" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M3 21 18 6m-6 6Q5 12 8 5q5 1 4 7Zm-4 4Q1 16 4 9q5 1 4 7Zm0 0q0 7 7 4-1-5-7-4Zm4-4q0 7 7 4-1-5-7-4Zm4-4q-1-6 6-6 0 7-6 6Z"/></svg>
+        Ruộng lúa
+      </button>
+      <button data-view="barn" title="Kho lương (3)" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M2 10 12 3l10 7M4 9v12h16V9M8 21v-8h8v8M8 13l8 8m0-8-8 8m3-13h2"/></svg>
+        Kho lương
+      </button>
+      <button data-view="follow" title="Bám theo người gùi lúa (4)" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M4 9h16L12 3zM8 10v1a4 4 0 0 0 8 0v-1M5 21c0-6 14-6 14 0"/></svg>
+        Dân làng
+      </button>
+    </nav>
+  </footer>
+  <p id="error" role="alert" hidden></p>
+</body>
+</html>
