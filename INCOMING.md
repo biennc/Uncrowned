@@ -1,32 +1,71 @@
 # The Uncrowned Lord — Next steps
 
-Updated December 23, 2026
+Updated December 25, 2026
 
-## Recommendation
+## Development order
 
-The prototype already has enough depth to test the most important question
-before adding more systems.
+Use the [project rules](AGENTS.md) when choosing and reviewing work.
 
-> Can players understand and enjoy growing a settlement of 5 households into
-> a village that survives winter while balancing taxes, food supplies, the
-> mayor’s interests, and the demands of three factions? Do they want to keep playing?
+1. **P0** Improve visual detail and application performance together in the playable village.
+2. **P1** Play through the first winter, improve clarity and support returning to a saved village.
+3. **P2–P3** Deepen the story and vary the ways to play through new mechanics,
+   specialized regions, political consequences and optional secrets.
+4. **P4** Polish the experience and prepare for release.
 
-Take these steps in order.
+## P0 — A detailed village that runs smoothly
 
-1. **Playtest Chapter 1 and improve how it feels to play.**
-2. **Add saving and loading, and separate the simulation from the UI.**
-3. **Introduce a second region or district with its own specialty.**
-4. **Build Chapter 2 around the outcome of Chapter 1.**
-5. **Finish the player experience** with guidance, sound, characters, and
-   packaging for Steam or a demo.
+### First task
 
-If Chapter 1 feels confusing or dull, a second region and chapter will compound
-the problem. Once the core loop is fun, a second region is the natural next
-step from village to district to kingdom.
+Capture a baseline in the running Godot game. Then try one field, a granary
+and a villager using the [harvest models](tools/harvest/README.md). At normal
+zoom the player should see crops ripen, grain wait at the field and a villager
+carry a load. Test an empty return trip and a full storehouse. The simulation
+currently transfers grain daily. Drive the visuals from that transfer so a
+walking animation cannot deposit the same grain twice.
+
+### Compare before and after
+
+- Repeat the same camera movement from close-up to overview in the starting
+  village of 5 households and a grown village of at least 12. Include normal
+  play at 1× and a busy stretch at 4×. Match seed, day, weather, hardware,
+  resolution, quality settings, build type and capture duration.
+- Capture matching views or short clips. Check silhouettes, movement, lighting
+  and seasonal cues while selecting buildings and moving the camera.
+- After warm-up, record median and 95th-percentile frame times in milliseconds
+  across repeated runs. Check peak memory and loading time when assets or
+  startup change. Record baseline variation, a target for the bottleneck and
+  acceptable limits for the other costs before editing. Use headless checks
+  for simulation correctness and the rendered game for performance comparisons.
+- Profile the slowest part first. For example, use simpler distant models or
+  batch repeated crops if drawing them dominates frame time. Check simulation
+  work separately if the slowdown appears at 4×.
+
+### Acceptance criteria
+
+- At play distance a player can distinguish standing crops, harvested grain
+  awaiting transport and a loaded villager. Close-ups add visible detail.
+- The targeted bottleneck improves beyond run-to-run variation. Other measured
+  costs stay within the recorded budget. Review any remaining trade-off with
+  the paired captures and measurements before expanding the scene.
+- For presentation-only work, the [self-test and fixed-seed scenarios](README.md#optional-quick-checks)
+  still produce the expected results. Record evidence in the PR or handoff.
+
+## How to evaluate new content
+
+For story beats, mechanics, expansions and Easter eggs, identify what changes
+for players. Use both questions below in planning and revisit them in playtests.
+
+| Goal | Example | What to observe |
+| --- | --- | --- |
+| Return tomorrow to the same village | A mayor's promise comes due next season. The journal preserves the choice and its stakes. | After a break, can players explain what they want to do next and resume it? |
+| Start another run | A different mayor, alliance or regional specialty opens another way through a shortage. A hidden encounter rewards exploration. | Can players name a different strategy and see its consequences when they try it? |
+
+Keep secrets optional. Give players a reason to return even after missing
+several days. Record observed choices separately from ideas still to test.
 
 ---
 
-## P0 — Playtest Chapter 1 and improve the player experience
+## P1a — Playtest Chapter 1 and improve the player experience
 
 ### Goal
 
@@ -35,14 +74,15 @@ that the automated management policy has been testing.
 
 ### Tasks
 
-- Have nguyxn play `lanh-chua-khong-ngai-balanced.zip` on their own computer
-  at least through the first winter and ideally to the end of Chapter 1.
-- Record answers to five questions.
+- Have nguyxn play the current build on their own computer at least through
+  the first winter and ideally to the end of Chapter 1.
+- Record answers to these questions.
   1. Is it clear why the village needs houses, fields, firewood, a market, and a church?
   2. Can players spot labor, transport, and storage bottlenecks?
   3. Do growth, winter reserves, taxes, and politics force difficult choices?
   4. Does a particular household, mayor, or event stand out in memory?
-  5. Do players want to keep going to unlock a second region?
+  5. What unfinished goal would bring players back tomorrow?
+  6. What would players try differently in a new village, and why?
 - Look closely at the issues flagged by the simulations.
   - Is hunger at the end of the year too severe?
   - Does the village need relief loans too often?
@@ -79,7 +119,7 @@ that the automated management policy has been testing.
 
 ---
 
-## P1 — Add saving and loading and separate the game systems
+## P1b — Add saving and loading and separate the game systems
 
 ### Goal
 
@@ -215,7 +255,7 @@ Make decisions from Chapter 1 create new pressures during play in Chapter 2.
 
 ### Presentation
 
-- Replace markers with basic character models and animations. Make the mayor and militia easy to recognize.
+- Polish character animations and keep the mayor and militia easy to recognize in crowds.
 - Add ambient sounds, construction noises, event and winter sounds, and subtle background music.
 - Use simple visual effects that make weather and seasonal conditions easy to read.
 - If the game is going to be released, finalize its title, logo, icon, store artwork, and Steam or demo description.
@@ -236,10 +276,15 @@ Make decisions from Chapter 1 create new pressures during play in Chapter 2.
 - Tracking age, gender, marriage, and inheritance for every individual in every household.
 - Large-scale territorial warfare and control of individual units.
 - Adding several regions or districts before the second one proves fun to play.
-- Switching to Unity or Unreal solely for graphics. Mechanics that fit the setting remain the priority.
+- Switching engines before measuring what limits visual quality and performance in the current game.
 - Introducing multiple currencies, banks, or per-item prices before a gameplay decision calls for them.
 
 ## Proposed milestones
+
+### Milestone 0 — Village detail and performance
+
+- Compare the harvest scene in the playable village against the P0 baseline.
+- Use the measurements to decide which details can scale to more households and buildings.
 
 ### Milestone A — Chapter 1 vertical slice
 
@@ -258,11 +303,5 @@ Make decisions from Chapter 1 create new pressures during play in Chapter 2.
 
 ### Milestone D — Public demo
 
-- Add sound, basic character models and animations, a Windows build, and a demo page. Gather feedback.
+- Polish sound and animation, prepare a Windows build and a demo page, and gather feedback.
 - The demo is ready to share with outside players.
-
-## Three options for the next step
-
-1. **Playtest Chapter 1 first (recommended).** This carries the least risk. Find out what players enjoy and where they get confused before expanding.
-2. **Build the second region or district now.** This advances the plan to grow from village to district, but risks spreading unresolved usability and balance issues across both regions.
-3. **Start Chapter 2 now, with a storyline for each ending.** This adds narrative depth while leaving saving and loading, the single-script architecture, and the feel of Chapter 1 unresolved.

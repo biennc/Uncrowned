@@ -9,6 +9,19 @@ The design draws on *Manor Lords*. The 3D hex grid uses the **KayKit Medieval
 Hexagon Pack** (CC0). The original 2D prototype is still available for reference.
 Open `legacy/legacy_2d.tscn` in the editor and press **F6** to run it.
 
+## Development priorities
+
+Improve **3D detail and performance together** in the playable village first.
+Start with the fields, granary and villagers. Compare the same views and
+frame times in small and grown villages before extending the art across the map.
+
+Then deepen the story, vary the mechanics and expand the world. Consider
+what brings someone back to their village tomorrow and what makes a fresh
+run worth playing. Optional secrets can reward exploration.
+
+Follow the [project rules](AGENTS.md) and [roadmap](INCOMING.md) when planning
+and reviewing changes.
+
 ## Open the project
 
 1. Install the standard edition of Godot 4.8 stable. The project does not require .NET or C#.
@@ -94,8 +107,9 @@ See `MECHANICS.md` for formulas, update cycles, and how the systems interact.
   `assets/kaykit/LICENSE-KayKit.txt` and the original pack at
   https://kaylousberg.itch.io/kaykit-medieval-hexagon
 - `DESIGN_ANALYSIS.md` examines *Manor Lords* and explains the prototype’s scope.
-- `MECHANICS.md` documents the simulation, formulas, and roadmap.
+- `MECHANICS.md` documents the simulation, formulas, and update cycles.
 - `STORY.md` covers the Chapter 1 cast, three factions, events, and three faction endings.
+- [Harvest preview](tools/harvest/README.md) contains the standalone 3D scene and reusable models.
 
 ## Optional quick checks
 
@@ -114,10 +128,3 @@ See `MECHANICS.md` for formulas, update cycles, and how the systems interact.
 - `-- --screenshot-policy` captures the policy, market, and merchant panel.
 - `-- --screenshot-mayor` captures the mayor selection panel.
 - `-- --screenshot-event` captures the Alder envoy event.
-
-## Next steps after playtesting
-
-1. Separate the simulation from the UI and rendering once playtests confirm the core loop is fun.
-2. Write Chapter 2 around how each faction reacts to the Chapter 1 ending.
-3. Add a second, specialized settlement and expand the territory.
-4. Add saving, loading, audio, and animated characters.

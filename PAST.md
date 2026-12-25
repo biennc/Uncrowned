@@ -1,7 +1,7 @@
 # The Uncrowned Lord — Development history
 
-Updated December 23, 2026. The prototype is playable in Godot 4.8. At the time
-of this update, nguyxn had yet to playtest it on their own machine.
+The milestones, checks and limitations below describe the Godot 4.8 prototype
+as of December 23, 2026. The design priorities were updated on December 25.
 
 ## 1. Design decisions
 
@@ -15,8 +15,10 @@ of this update, nguyxn had yet to playtest it on their own machine.
   chose **Godot + KayKit Medieval Hexagon Pack (CC0)**. The cozy hex style
   differs from *Manor Lords*. Each building occupies one hex, which makes it
   harder to convey the feeling of a village growing naturally along a road.
-- nguyxn’s priority is to make the mechanics as detailed and true to the
-  setting as possible. Plausible mechanics take priority over graphics.
+- During the initial prototype, nguyxn prioritized historically plausible
+  mechanics. On December 25, 2026, the focus shifted to improving 3D detail
+  and application performance together. See the [current priorities](INCOMING.md)
+  and [project rules](AGENTS.md).
 
 ## 2. Completed milestones
 
