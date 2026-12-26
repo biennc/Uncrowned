@@ -72,6 +72,25 @@ export function rod(parent, color, a, b, radius, end = radius, sides = 7) {
   return p;
 }
 
+export const TOP_CAP = 1;
+export const BOTTOM_CAP = 2;
+
+// Clone the primitive so pruning hidden faces leaves the cached geometry intact.
+export function omitGroups(part, ...omitted) {
+  const geo = part.geometry.clone();
+  const indices = [];
+  for (const { start, count, materialIndex } of geo.groups) {
+    if (omitted.includes(materialIndex)) continue;
+    for (let i = start; i < start + count; i++) {
+      indices.push(geo.index ? geo.index.getX(i) : i);
+    }
+  }
+  geo.setIndex(indices);
+  geo.clearGroups();
+  part.geometry = geo;
+  return part;
+}
+
 // Batch small solid parts in local space. Preserve joints and material colors in GLB.
 export function bake(root, name = root.name, keepJoint = () => false) {
   root.updateWorldMatrix(true, true);

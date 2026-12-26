@@ -63,6 +63,9 @@ See `MECHANICS.md` for formulas, update cycles, and how the systems interact.
   health, satisfaction, wealth, fatigue, illness, and injuries. Village
   satisfaction averages the household scores. The right panel breaks down
   the factors behind that average.
+  When workers reach their assigned sites, farmers hoe the soil in spring
+  and tend growing crops. Woodcutters split logs while timber is available
+  near the camp. Pausing the game freezes the stroke.
 - **Land and weather** vary across the map and through the seasons. Each hex
   has its own fertility. Fields are sown in spring, harvested in autumn, and
   left fallow in winter. Repeated planting exhausts the soil. Weather forecasts
@@ -105,7 +108,8 @@ See `MECHANICS.md` for formulas, update cycles, and how the systems interact.
   The main script handles the simulation, UI, camera and events.
 - `scripts/village_terrain.gd` batches the ground and water tiles.
   `scripts/settler_presentation.gd` animates the households and mayor using
-  distance walked. They share the grid in `scripts/village_paths.gd`.
+  distance walked. The work poses follow the simulation clock. Households
+  and the mayor share the grid in `scripts/village_paths.gd`.
   Visible detours and stops leave trip timing and patrol decisions unchanged.
   `scripts/harvest_presentation.gd` shows crop growth, grain left on the field
   and one round trip for the first field that delivers grain each day.
@@ -125,12 +129,13 @@ See `MECHANICS.md` for formulas, update cycles, and how the systems interact.
 
 After importing the project, run these commands from its root with the Godot
 4.8 executable on your path. The headless checks cover farm transport,
-household movement and the mayor. The other commands run rendered camera sweeps in
+household movement, work poses and the mayor. The other commands run camera sweeps in
 a 1280×720 window at 1× and 4×.
 
 ```sh
 godot --headless --path . --script tools/check_harvest.gd
 godot --headless --path . --script tools/check_village_paths.gd
+godot --headless --path . --script tools/check_work.gd
 godot --headless --path . --script tools/check_mayor.gd
 godot --path . --disable-vsync --resolution 1280x720 --script tools/village_bench.gd
 godot --path . --disable-vsync --resolution 1280x720 --script tools/village_bench.gd -- --crops
@@ -142,6 +147,10 @@ than 0.28 world units on each frame. It also checks arrival timing, changes
 of assignment, militia, new construction and immigration. To measure an
 older imported checkout, point `--path` at it, pass the absolute path of
 the new check to `--script` and append `-- --measure-only`.
+
+The work check follows the five starting households at both speeds. It
+checks that feet stay planted, tools reach the ground or chopping block
+and workers put tools away when they leave, change roles or muster.
 
 The mayor check tests all three appointments, mesh reuse, patrol timing,
 pause and rerouting after construction. On the same days and speeds it
