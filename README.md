@@ -120,14 +120,23 @@ See `MECHANICS.md` for formulas, update cycles, and how the systems interact.
 ## Optional quick checks
 
 After importing the project, run these commands from its root with the Godot
-4.8 executable on your path. The first checks farm state and transport. The
-others run rendered camera sweeps in a 1280×720 window at 1× and 4×.
+4.8 executable on your path. The two headless checks cover farm transport
+and household movement. The other commands run rendered camera sweeps in
+a 1280×720 window at 1× and 4×.
 
 ```sh
 godot --headless --path . --script tools/check_harvest.gd
+godot --headless --path . --script tools/check_village_paths.gd
 godot --path . --disable-vsync --resolution 1280x720 --script tools/village_bench.gd
 godot --path . --disable-vsync --resolution 1280x720 --script tools/village_bench.gd -- --crops
 ```
+
+The movement check samples 16 game seconds on days 1, 15, 57 and 71 at
+both speeds. It counts villagers inside building cores and pairs closer
+than 0.28 world units on each frame. It also checks arrival timing, changes
+of assignment, militia, new construction and immigration. To measure an
+older imported checkout, point `--path` at it, pass the absolute path of
+the new check to `--script` and append `-- --measure-only`.
 
 Add `-- --captures=<absolute-directory>` to the default sweep to save matching
 views. The default days are 1, 15 and 57. The crop sweep covers days 14, 70

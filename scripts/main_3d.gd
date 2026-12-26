@@ -9,6 +9,7 @@ const P := "res://assets/kaykit/decoration/props/"
 const HarvestPresentation := preload("res://scripts/harvest_presentation.gd")
 const VillageTerrain := preload("res://scripts/village_terrain.gd")
 const SettlerPresentation := preload("res://scripts/settler_presentation.gd")
+const VillagePaths := preload("res://scripts/village_paths.gd")
 const MAP_RADIUS := 6
 const DAY_LENGTH := 18.0
 const SEASON_NAMES := ["Xuân", "Hè", "Thu", "Đông"]
@@ -189,6 +190,7 @@ var ghost: Node3D
 var world_root: Node3D
 var village_terrain := VillageTerrain.new()
 var harvest: HarvestPresentation
+var village_paths: VillagePaths
 
 var resource_label: Label
 var objective_label: Label
@@ -230,9 +232,11 @@ func _ready() -> void:
 	world_root = Node3D.new()
 	add_child(world_root)
 	harvest = HarvestPresentation.new(world_root, DAY_LENGTH, tiles)
+	village_paths = VillagePaths.new(tiles, buildings, families, _hex_pos, _pos_to_hex)
 	_build_light_and_sky()
 	_generate_map()
 	_create_initial_village()
+	_sync_family_positions()
 	_build_camera()
 	_build_highlight()
 	_create_ui()
@@ -526,6 +530,7 @@ func _add_building(type: String, key: Vector2i, free := false) -> Dictionary:
 	next_building_id += 1
 	buildings.append(b)
 	occupied[key] = int(b["id"])
+	village_paths.invalidate()
 	if type == "farm":
 		harvest.register_field(b)
 	if not free:
@@ -537,17 +542,20 @@ func _place_road(key: Vector2i, free := false) -> void:
 	roads[key] = 1.0 if free else 0.0
 	_make_room_on_tile(key)
 	village_terrain.add_road(world_root, _hex_pos(key))
+	village_paths.invalidate()
 
 
 func _add_family(home_id: int, pos: Vector3) -> Dictionary:
 	var marker := _make_villager_marker()
 	marker.position = pos
+	marker.hide()
 	world_root.add_child(marker)
 	var people := rng.randi_range(3, 6)
 	var f := {
 		"id": next_family_id,
 		"name": FAMILY_NAMES[next_name_index % FAMILY_NAMES.size()],
 		"home_id": home_id, "work_id": -1, "node": marker,
+		"travel_pos": pos, "walking_leg": VillagePaths.Leg.new(),
 		"state": "rest", "timer": rng.randf_range(0.5, 2.5),
 		"target": pos, "bob": rng.randf() * TAU,
 		"people": people, "labor": maxi(1, people - 2),
@@ -1817,9 +1825,40 @@ func _house_occupied(house_id: int) -> bool:
 	return false
 
 
-func _update_families(delta: float) -> void:
+func _update_families(delta: float, present := true) -> void:
+	if present:
+		village_paths.prepare()
+		village_paths.observe_visitors(mayor_node, world_root.get_node_or_null("HarvestCarrier"), delta)
 	for f in families:
-		_update_family(f, delta)
+		if present and not f["node"].visible:
+			var spawn: Vector3 = f["travel_pos"]
+			village_paths.place(f, spawn, spawn, &"")
+		_update_family(f, delta, present)
+
+
+func _sync_family_positions() -> void:
+	# Fast-forward changes simulation state in large ticks. Place the resulting
+	# snapshot once before returning to the live, continuous walks.
+	village_paths.prepare()
+	for f in families:
+		f["walking_leg"] = VillagePaths.Leg.new()
+	for f in families:
+		var pos: Vector3 = f["travel_pos"]
+		var home := _find_building(int(f["home_id"]))
+		var work := _find_building(int(f["work_id"]))
+		match String(f["state"]):
+			"rest":
+				if not home.is_empty():
+					village_paths.place(f, pos, _building_pos(home), &"to_home")
+					continue
+			"working":
+				if not work.is_empty():
+					village_paths.place(f, pos, _building_pos(work), &"to_work")
+					continue
+			"mustered":
+				village_paths.place(f, pos, _storehouse_pos(), &"to_muster")
+				continue
+		village_paths.place(f, pos, pos, &"")
 
 
 func _building_pos(b: Dictionary) -> Vector3:
@@ -1830,12 +1869,12 @@ func _storehouse_pos() -> Vector3:
 	return _hex_pos(Vector2i(0, 0))
 
 
-func _update_family(f: Dictionary, delta: float) -> void:
-	var node: SettlerPresentation = f["node"]
+func _update_family(f: Dictionary, delta: float, present: bool) -> void:
 	f["bob"] = float(f["bob"]) + delta * 7.0
 	match String(f["state"]):
 		"rest":
-			node.position.y = 0.0
+			if present:
+				village_paths.coast(f, delta)
 			f["timer"] = float(f["timer"]) - delta
 			if float(f["timer"]) <= 0.0:
 				if militia_active and _family_in_militia(f):
@@ -1847,53 +1886,54 @@ func _update_family(f: Dictionary, delta: float) -> void:
 		"to_work":
 			var b := _find_building(int(f["work_id"]))
 			if b.is_empty():
-				node.settle()
 				f["state"] = "to_home"
-			elif _move_family(f, _building_pos(b) + Vector3(0.55, 0, 0.55), delta):
+			elif _move_family(f, _building_pos(b) + Vector3(0.55, 0, 0.55), _building_pos(b), delta, present):
 				_deposit_carried_input(f, b)
 				f["state"] = "working"
 				f["timer"] = 4.0
 		"working":
-			node.position.y = absf(sin(float(f["bob"]))) * 0.05
+			if present:
+				village_paths.coast(f, delta)
 			f["timer"] = float(f["timer"]) - delta
 			if float(f["timer"]) <= 0.0:
 				_produce_trip(f)
 				f["state"] = "to_store"
 		"to_store":
-			if _move_family(f, _storehouse_pos() + Vector3(0.7, 0, 0.7), delta):
+			if _move_family(f, _storehouse_pos() + Vector3(0.7, 0, 0.7), _storehouse_pos(), delta, present):
 				_finish_work(f)
 				_pickup_inputs(f)
 				f["state"] = "to_home"
 		"to_muster":
 			var angle := float(int(f["id"])) * 0.9
 			var spot := _storehouse_pos() + Vector3(cos(angle) * 1.3, 0, sin(angle) * 1.3)
-			if _move_family(f, spot, delta):
+			if _move_family(f, spot, _storehouse_pos(), delta, present):
 				f["state"] = "mustered"
 		"mustered":
-			node.position.y = 0.0
+			if present:
+				village_paths.coast(f, delta)
 			if not militia_active:
 				f["state"] = "to_home"
 		"to_home":
 			var home := _find_building(int(f["home_id"]))
-			var target := _storehouse_pos()
-			if not home.is_empty():
-				target = _building_pos(home) + Vector3(0.5, 0, 0.5)
-			if _move_family(f, target, delta):
+			var center := _storehouse_pos() if home.is_empty() else _building_pos(home)
+			var target := center if home.is_empty() else center + Vector3(0.5, 0, 0.5)
+			if _move_family(f, target, center, delta, present):
 				f["state"] = "rest"
 				f["timer"] = rng.randf_range(1.0, 2.5)
 
 
-func _move_family(f: Dictionary, target: Vector3, delta: float) -> bool:
-	var node: SettlerPresentation = f["node"]
-	var to := target - node.position
+func _move_family(f: Dictionary, target: Vector3, center: Vector3, delta: float, present: bool) -> bool:
+	# Keep the old straight-line timing, road cell and pre-step arrival test.
+	var pos: Vector3 = f["travel_pos"]
+	var to := target - pos
 	to.y = 0.0
 	var dist := to.length()
 	if dist < 0.08:
-		node.position.y = 0.0
-		node.settle()
+		if present:
+			village_paths.move(f, target, center, StringName(f["state"]), 1.0, delta)
 		return true
 	var speed := 1.15
-	var here := _pos_to_hex(node.position)
+	var here := _pos_to_hex(pos)
 	if roads.has(here) and float(roads[here]) >= 1.0:
 		speed *= 1.45
 	match weather:
@@ -1904,10 +1944,9 @@ func _move_family(f: Dictionary, target: Vector3, delta: float) -> bool:
 	if int(f["sick"]) > 0 or int(f["injured"]) > 0:
 		speed *= 0.65
 	var step := minf(dist, speed * delta)
-	node.position += to.normalized() * step
-	node.position.y = absf(sin(float(f["bob"]))) * 0.06
-	node.rotation.y = atan2(to.x, to.z)
-	node.walk(step)
+	f["travel_pos"] = pos + to.normalized() * step
+	if present:
+		village_paths.move(f, target, center, StringName(f["state"]), step / dist, delta)
 	return false
 
 
@@ -3319,7 +3358,7 @@ func _auto_policy_day() -> void:
 		_auto_assign_workers(b)
 
 
-func _simulate_days(count: int, use_policy: bool) -> void:
+func _simulate_days(count: int, use_policy: bool, present := true) -> void:
 	auto_policy = use_policy
 	for i in count:
 		day += 1
@@ -3328,7 +3367,7 @@ func _simulate_days(count: int, use_policy: bool) -> void:
 		_on_new_day()
 		_auto_close_event()
 		for j in 24:
-			_update_families(0.75)
+			_update_families(0.75, false)
 		_update_arrivals(DAY_LENGTH)
 		_auto_close_event()
 		if use_policy and day % 7 == 0 and "--sim-2years" in OS.get_cmdline_user_args():
@@ -3336,6 +3375,8 @@ func _simulate_days(count: int, use_policy: bool) -> void:
 				" grain=", snappedf(float(resources["grain"]),1), " bread=", snappedf(float(resources["bread"]),1),
 				" wood=", snappedf(float(resources["wood"]),1), " gold=", snappedf(float(resources["gold"]),1),
 				" appr=", snappedf(approval,1), " farms=", _buildings_of_type("farm").map(func(b): return [String(b["crop_state"]), (b["workers"] as Array).size(), snappedf(float(b["fertility"]),0.01)]))
+	if present:
+		_sync_family_positions()
 
 func _run_two_year_sim() -> void:
 	_appoint_mayor("marta", true)
@@ -3424,7 +3465,7 @@ func _run_sim_scenario(scenario: String) -> void:
 	var max_gold := float(resources["gold"])
 	var max_debt := debt
 	for i in total_days:
-		_simulate_days(1, use_policy)
+		_simulate_days(1, use_policy, false)
 		if day == 29:
 			first_winter_survived = not families.is_empty() and _population() > 0
 		if families.any(func(h): return h.hungry_days > 0):

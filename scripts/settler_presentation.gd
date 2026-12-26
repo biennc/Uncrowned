@@ -40,6 +40,7 @@ void fragment() {
 static var _model_mesh: Mesh
 static var _material: ShaderMaterial
 var _distance := 0.0
+var _walking := false
 
 
 func _init(dye: Color) -> void:
@@ -62,6 +63,7 @@ func _init(dye: Color) -> void:
 func walk(step: float) -> void:
 	if step <= 0.0:
 		return
+	_walking = true
 	_distance = fposmod(_distance + step, STRIDE)
 	var phase := _distance / STRIDE
 	var left := _foot(phase)
@@ -69,7 +71,21 @@ func walk(step: float) -> void:
 	set_instance_shader_parameter("feet", Vector4(left.x, left.y, right.x, right.y))
 
 
+func follow_ground(next: Vector3, distance: float, delta: float) -> void:
+	var heading := next - position
+	position = next
+	position.y = pow(sin(TAU * (_distance + distance) / STRIDE), 2.0) * 0.035
+	if heading.x * heading.x + heading.z * heading.z > 0.000001:
+		rotation.y = rotate_toward(rotation.y, atan2(heading.x, heading.z), delta * 13.0)
+	walk(distance)
+
+
 func settle() -> void:
+	if position.y != 0.0:
+		position.y = 0.0
+	if not _walking:
+		return
+	_walking = false
 	_distance = 0.0
 	set_instance_shader_parameter("feet", Vector4.ZERO)
 
