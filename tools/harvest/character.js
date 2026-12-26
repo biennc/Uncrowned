@@ -228,10 +228,10 @@ function createFace(head) {
   return eyes;
 }
 
-function createBasket(spine) {
+function createBasket(spine, compact) {
   const basket = namedGroup(spine, 'carrier_basket', 0, 0.106, -0.331);
   basket.rotation.x = -0.10;
-  const sides = 24;
+  const sides = compact ? 12 : 24;
   const height = 0.444;
   const radii = y => [0.191 + 0.080 * y / height, 0.142 + 0.060 * y / height];
   const basketPoint = (angle, y, ripple = 0) => {
@@ -243,7 +243,7 @@ function createBasket(spine) {
     [0.044, 0.158, 0.108], [0.044, 0, 0]);
   profile(basket, 0xa26635, sides, shell);
   const weave = [0xb1743c, 0xc28544, 0xd29a51, 0xb87b41, 0xd8a45a];
-  for (let row = 0; row < 14; row++) {
+  for (let row = 0; row < 14; row += compact ? 3 : 1) {
     const y = 0.018 + row * 0.0315;
     const points = Array.from({length: sides * 2}, (_, index) => {
       const angle = index * TAU / (sides * 2);
@@ -252,7 +252,7 @@ function createBasket(spine) {
     });
     curveTube(basket, weave[row % weave.length], points, 0.0115, true);
   }
-  for (let side = 0; side < sides; side++) {
+  for (let side = 0; !compact && side < sides; side++) {
     const angle = side * TAU / sides;
     const points = Array.from({length: 15}, (_, row) =>
       basketPoint(angle + 0.009 * Math.sin(row * Math.PI / 3 + side),
@@ -277,7 +277,7 @@ function createBasket(spine) {
   for (const [cx,cz,tilt] of [[-.113,.003,.29],[.11,-.003,-.24],[0,-.057,.026]]) {
     const bundle=group(stalks,cx,.086,cz);
     bundle.rotation.set(-.26,0,tilt);
-    for(let k=0;k<17;k++){
+    for(let k=0;k<(compact?8:17);k++){
       const a=k*2.4, r=.04+.036*(k%4)/3;
       const x=r*Math.sin(a), z=r*Math.cos(a);
       const y=.39+.113*(.5+.5*Math.sin(k*4));
@@ -289,6 +289,8 @@ function createBasket(spine) {
     }
     for(let i=0;i<2;i++) cyl(bundle,i?0x8a471c:0xc37a31,0,.257+.018*i,0,.081,.081,.019,9);
   }
+  // The tied bundles read clearly at village scale without individual grains.
+  if (compact) return stalks;
   for (let index = 0; index < 19; index++) {
     const angle = index * 2.39996323;
     const span = 0.29 + 0.71 * Math.sqrt(index / 18);
@@ -401,7 +403,7 @@ function poseArm(arm, phase, activity) {
   arm.fore.quaternion.setFromUnitVectors(DOWN, foreDirection);
 }
 
-export function createCarrier() {
+export function createCarrier(compact = false) {
   const root = namedGroup(null, 'carrier');
   const rig = namedGroup(root, 'carrier_pelvis');
   ball(rig, pants, 0, -0.007, 0.012, 0.198, 0.137, 0.133);
@@ -455,7 +457,7 @@ export function createCarrier() {
   const head = namedGroup(spine, 'carrier_head', 0, 0.717, 0.026);
   head.scale.setScalar(1.13);
   const eyes = createFace(head);
-  const rice = createBasket(spine);
+  const rice = createBasket(spine, compact);
   const [leftLeg, rightLeg] = [createLeg(rig, -1, 'left'), createLeg(rig, 1, 'right')];
   const arms = [createArm(spine, -1, 'left'), createArm(spine, 1, 'right')];
 

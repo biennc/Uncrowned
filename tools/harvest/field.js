@@ -64,7 +64,7 @@ class Rice {
   }
 }
 
-function terrace(root, rng) {
+function terrace(root, rng, compact) {
   const bed = group(root);
   bed.name = 'Embankment';
   box(bed,0x71512d,0,.043,0,width,.115,depth);
@@ -80,7 +80,7 @@ function terrace(root, rng) {
         const peat=box(bed, i%2 ? 0x866039 : 0x916a3e, x,.071,z,alongX?span+.002:.17,.17,alongX?.17:span+.002);
         peat.rotation.y=(rng()-.5)*.04;
         box(bed, [0x99a33d,0x8c9939,0xa4a845][i%3], x,.163,z,alongX?span+.003:.175,.047,alongX?.175:span+.003);
-        for(let k=0;k<4;k++){
+        for(let k=0;k<(compact ? 1 : 4);k++){
           const t = (rng()-.5)*span;
           rock(bed, k%2 ? 0xb4ab48 : 0x848e30, x+(alongX?t:0),.19,z+(alongX?0:t),.074,.028,.06);
         }
@@ -94,29 +94,32 @@ function terrace(root, rng) {
   bake(bed);
 }
 
-export function field() {
+export function field(compact = false) {
   const root = group();
   root.name = 'Rice paddy';
   const rng = random(581);
   const rice = new Rice();
-  terrace(root,rng);
+  terrace(root,rng,compact);
   const straw = [0xdcce21,0xc9a927,0xdebb2c,0xb59517,0xa49d19,0xa0ab22,0x7b9625,0x8a9b25];
   const gold = [0xffcc31,0xfdb521,0xffd545,0xffdf77,0xe99411,0xf7a011];
-  for (let j=0;j<14;j++) {
-    for (let i=0;i<20;i++) {
-      const x=(i-9.5)*.235 + (rng()-.5)*.061, z=(j-6.5)*.238+(rng()-.5)*.057;
+  // Wider leaves keep the silhouette readable when the field is only one hex.
+  const cols = compact ? 16 : 20, rows = compact ? 10 : 14;
+  const blades = compact ? 4 : 10, heads = compact ? 1 : 4;
+  for (let j=0;j<rows;j++) {
+    for (let i=0;i<cols;i++) {
+      const x=(i-(cols-1)*.5)*(.235*20/cols) + (rng()-.5)*.061, z=(j-(rows-1)*.5)*(.238*14/rows)+(rng()-.5)*.057;
       const origin=[x,.115,z];
       const cut = j>=11 && i>=8 && i<16 && j+i>20;
       const h=(.81 + .14*rng() + .08*Math.cos(x*3+z))*(cut?.18:1);
       const phase=rng()*tau;
-      for (let k=0;k<10;k++) {
-        const angle=phase+tau*k/10;
-        rice.blade(origin,angle,h*(.48+rng()*.43),(.1+rng()*.20)*(cut?.22:1),cut?.012:.029,straw[Math.floor(rng()*straw.length)]);
+      for (let k=0;k<blades;k++) {
+        const angle=phase+tau*k/blades;
+        rice.blade(origin,angle,h*(.48+rng()*.43),(.1+rng()*.20)*(cut?.22:1),cut?.012:(compact?.074:.029),straw[Math.floor(rng()*straw.length)]);
       }
       if (cut) continue;
-      for(let k=0;k<4;k++) {
-        const angle=phase+tau*k/4;
-        rice.head(origin, angle, h*(.82+.21*rng()),.75+.4*rng(),gold[Math.floor(rng()*gold.length)],0xe0b53c);
+      for(let k=0;k<heads;k++) {
+        const angle=phase+tau*k/heads;
+        rice.head(origin, angle, h*(.82+.21*rng()),(compact?1.2:.75)+.4*rng(),gold[Math.floor(rng()*gold.length)],0xe0b53c);
       }
     }
   }

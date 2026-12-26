@@ -5,6 +5,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STRIDE } from './character.js';
 import { models } from './world.js';
+import { createSettler } from './settler.js';
 
 // GLTFExporter uses the browser FileReader API to join binary Blob chunks.
 globalThis.FileReader = class {
@@ -66,13 +67,15 @@ async function save(file,root,animations=[]) {
     node.geometry=geo;
   });
   const buffer=await new GLTFExporter().parseAsync(root,{binary:true,trs:true,animations});
-  await writeFile('models/'+file,Buffer.from(buffer));
+  await writeFile(directory+'/'+file,Buffer.from(buffer));
   console.log(file, Math.round(buffer.byteLength/1024)+' KiB', animations.map(c=>c.name).join(' '));
 }
 
-await bundle();
-await mkdir('models',{recursive:true});
-const {paddy,store,person}=models();
+const game = process.argv.includes('--game');
+const directory = game ? '../../assets/harvest' : 'models';
+if (!game) await bundle();
+await mkdir(directory,{recursive:true});
+const {paddy,store,person}=models(game);
 const clips=[
   walkingClip(person,1,.77,'Walk_Loaded'),
   walkingClip(person,0,1.1,'Walk_Empty'),
@@ -81,3 +84,4 @@ person.pose(0,1,0,0);
 await save('rice-field.glb',paddy);
 await save('granary.glb',store);
 await save('villager.glb',person.root,clips);
+if (game) await save('settler.glb',createSettler());

@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.js",
+    "build:game": "node build.js --game",
     "test": "node --test checks.test.js"
   },
   "dependencies": { "three": "0.180.0" },

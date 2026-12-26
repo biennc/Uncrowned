@@ -6,7 +6,9 @@ extends Node3D
 const B := "res://assets/kaykit/buildings/"
 const N := "res://assets/kaykit/decoration/nature/"
 const P := "res://assets/kaykit/decoration/props/"
-const T := "res://assets/kaykit/tiles/"
+const HarvestPresentation := preload("res://scripts/harvest_presentation.gd")
+const VillageTerrain := preload("res://scripts/village_terrain.gd")
+const SettlerPresentation := preload("res://scripts/settler_presentation.gd")
 const MAP_RADIUS := 6
 const DAY_LENGTH := 18.0
 const SEASON_NAMES := ["Xuân", "Hè", "Thu", "Đông"]
@@ -185,6 +187,8 @@ var highlight: MeshInstance3D
 var highlight_mat: StandardMaterial3D
 var ghost: Node3D
 var world_root: Node3D
+var village_terrain := VillageTerrain.new()
+var harvest: HarvestPresentation
 
 var resource_label: Label
 var objective_label: Label
@@ -225,6 +229,7 @@ func _ready() -> void:
 			rng.seed = value.to_int()
 	world_root = Node3D.new()
 	add_child(world_root)
+	harvest = HarvestPresentation.new(world_root, DAY_LENGTH, tiles)
 	_build_light_and_sky()
 	_generate_map()
 	_create_initial_village()
@@ -342,19 +347,22 @@ func _spawn(path: String, pos: Vector3, rot_y := 0.0, scl := 1.0) -> Node3D:
 
 func _build_light_and_sky() -> void:
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, -38, 0)
-	sun.light_energy = 0.9
+	sun.rotation_degrees = Vector3(-42, -60, 0)
+	sun.light_color = Color("ffedcc")
+	sun.light_energy = 0.68
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 44.0
+	sun.shadow_normal_bias = 0.8
+	sun.shadow_bias = 0.03
+	sun.shadow_opacity = 0.64
 	add_child(sun)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.62, 0.78, 0.86)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.82, 0.9)
-	env.ambient_light_energy = 0.35
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.62, 0.78, 0.86)
-	env.fog_density = 0.006
+	env.ambient_light_color = Color("b6c4e3")
+	env.ambient_light_energy = 0.48
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -385,11 +393,11 @@ func _generate_map() -> void:
 			var p := _hex_pos(key)
 			var decor: Node3D = null
 			if terrain == "water":
-				_spawn(T + "base/hex_water.gltf", p + Vector3(0, -0.55, 0))
+				village_terrain.add_tile(key, p, terrain, 0.0)
 				if rng.randf() < 0.3:
-					_spawn(N + "waterlily_A.gltf", p + Vector3(0.3, -0.35, 0.2))
+					_spawn(N + "waterlily_A.gltf", p + Vector3(0.3, VillageTerrain.WATER_SURFACE, 0.2))
 			else:
-				_spawn(T + "base/hex_grass.gltf", p, float(rng.randi_range(0, 5)) * PI / 3.0)
+				village_terrain.add_tile(key, p, terrain, float(rng.randi_range(0, 5)) * PI / 3.0)
 				if terrain == "forest":
 					decor = Node3D.new()
 					decor.position = p
@@ -405,13 +413,14 @@ func _generate_map() -> void:
 					decor = _spawn(N + "mountain_A_grass_trees.gltf", p + Vector3(0, 0, -0.2),
 						rng.randf() * TAU, 0.95)
 				elif dist >= 3 and rng.randf() < 0.34:
-					_spawn(N + "tree_single_A.gltf",
+					decor = _spawn(N + "tree_single_A.gltf",
 						p + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)),
 						rng.randf() * TAU, 0.8)
 			tiles[key] = {"terrain": terrain, "decor": decor,
 			"fertility": rng.randf_range(0.55, 0.95),
 			"forest_stock": rng.randf_range(160.0, 240.0) if terrain == "forest" else 0.0,
 			"stone_stock": rng.randf_range(180.0, 320.0) if terrain == "mountain" else 0.0}
+	village_terrain.add_batches(world_root)
 
 
 func _create_initial_village() -> void:
@@ -450,13 +459,56 @@ func _model_for(type: String) -> String:
 		var m: String = HOUSE_MODELS[house_variant % HOUSE_MODELS.size()]
 		house_variant += 1
 		return B + m
-	if type == "storehouse":
-		return B + "blue/building_tavern_blue.gltf"
+	if type == "farm":
+		return HarvestPresentation.FIELD_MODEL
+	if type in ["storehouse", "granary"]:
+		return HarvestPresentation.GRANARY_MODEL
 	return B + String(BUILDING_DEFS[type]["model"])
 
 
+func _building_scale(type: String) -> float:
+	match type:
+		"farm":
+			return HarvestPresentation.FIELD_SCALE
+		"storehouse", "granary":
+			return HarvestPresentation.GRANARY_SCALE
+	return 1.45
+
+
+func _building_yaw(type: String, default_yaw: float) -> float:
+	match type:
+		"farm":
+			return 0.0
+		"storehouse", "granary":
+			return HarvestPresentation.GRANARY_YAW
+	return default_yaw
+
+
+func _make_room_on_tile(key: Vector2i) -> void:
+	if not tiles.has(key):
+		return
+	var decor: Node3D = tiles[key]["decor"]
+	if decor == null:
+		return
+	if _terrain_at(key) == "forest":
+		# A tower can share a working forest. Keep the timber visible at the edge.
+		for i in decor.get_child_count():
+			var tree := decor.get_child(i) as Node3D
+			tree.position = Vector3.BACK.rotated(Vector3.UP, TAU * i / decor.get_child_count()) * 0.78
+			tree.scale *= 0.65
+	else:
+		decor.queue_free()
+		tiles[key]["decor"] = null
+
+
 func _add_building(type: String, key: Vector2i, free := false) -> Dictionary:
-	var node := _spawn(_model_for(type), _hex_pos(key), rng.randf() * TAU, 1.45)
+	_make_room_on_tile(key)
+	var path := _model_for(type)
+	# Keep the original random draw even for models with a fixed orientation.
+	var yaw := _building_yaw(type, rng.randf() * TAU)
+	var node := _spawn(path, _hex_pos(key), yaw, _building_scale(type))
+	if type in ["farm", "granary", "storehouse"]:
+		harvest.apply_finish(node)
 	var b := {
 		"id": next_building_id, "type": type, "key": key,
 		"node": node, "workers": [] as Array[int],
@@ -474,6 +526,8 @@ func _add_building(type: String, key: Vector2i, free := false) -> Dictionary:
 	next_building_id += 1
 	buildings.append(b)
 	occupied[key] = int(b["id"])
+	if type == "farm":
+		harvest.register_field(b)
 	if not free:
 		_auto_assign_workers(b)
 	return b
@@ -481,7 +535,8 @@ func _add_building(type: String, key: Vector2i, free := false) -> Dictionary:
 
 func _place_road(key: Vector2i, free := false) -> void:
 	roads[key] = 1.0 if free else 0.0
-	_spawn(T + "roads/hex_road_A.gltf", _hex_pos(key) + Vector3(0, 0.02, 0), PI / 2.0)
+	_make_room_on_tile(key)
+	village_terrain.add_road(world_root, _hex_pos(key))
 
 
 func _add_family(home_id: int, pos: Vector3) -> Dictionary:
@@ -510,31 +565,9 @@ func _add_family(home_id: int, pos: Vector3) -> Dictionary:
 
 
 func _make_villager_marker() -> Node3D:
-	var root := Node3D.new()
 	var colors := [Color(0.75, 0.3, 0.25), Color(0.25, 0.45, 0.8),
 		Color(0.3, 0.65, 0.35), Color(0.85, 0.65, 0.2), Color(0.55, 0.35, 0.7)]
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = colors[rng.randi_range(0, colors.size() - 1)]
-	var body := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.13
-	capsule.height = 0.5
-	body.mesh = capsule
-	body.material_override = mat
-	body.position.y = 0.32
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	root.add_child(body)
-	var head := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.11
-	sphere.height = 0.22
-	head.mesh = sphere
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.92, 0.76, 0.6)
-	head.material_override = skin
-	head.position.y = 0.68
-	root.add_child(head)
-	return root
+	return SettlerPresentation.new(colors[rng.randi_range(0, colors.size() - 1)])
 
 
 # ---------------------------------------------------------------- camera/input
@@ -542,6 +575,8 @@ func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = cam_size
+	camera.near = 6.0
+	camera.far = 58.0
 	add_child(camera)
 	_update_camera()
 
@@ -594,6 +629,8 @@ func _process(delta: float) -> void:
 		_update_families(sim_delta)
 		_update_mayor_marker(sim_delta)
 		_update_arrivals(sim_delta)
+		if not event_open:
+			harvest.advance(sim_delta, buildings, _storehouse_pos())
 		if leave_cooldown > 0.0:
 			leave_cooldown -= sim_delta
 	_update_hover()
@@ -644,10 +681,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				cam_size = clampf(cam_size - 1.0, 8.0, 24.0)
+				cam_size = clampf(cam_size - 1.0, 5.0, 24.0)
 				_update_camera()
 			MOUSE_BUTTON_WHEEL_DOWN:
-				cam_size = clampf(cam_size + 1.0, 8.0, 24.0)
+				cam_size = clampf(cam_size + 1.0, 5.0, 24.0)
 				_update_camera()
 			MOUSE_BUTTON_LEFT:
 				if not event_open:
@@ -768,10 +805,6 @@ func _try_build_at(type: String, key: Vector2i) -> bool:
 		_add_log("Bắt đầu đắp đường đất (nửa ngày công, mưa sẽ chậm).")
 	else:
 		if type == "lumber" and _terrain_at(key) == "forest":
-			var decor: Node3D = tiles[key]["decor"]
-			if decor != null:
-				decor.queue_free()
-				tiles[key]["decor"] = null
 			tiles[key]["terrain"] = "grass"
 		var b := _add_building(type, key)
 		selected_building_id = int(b["id"])
@@ -791,7 +824,12 @@ func _set_build_mode(type: String) -> void:
 		var scene: PackedScene = load(_model_for(type))
 		if scene != null:
 			ghost = scene.instantiate()
-			ghost.scale = Vector3.ONE * 1.45
+			ghost.scale = Vector3.ONE * _building_scale(type)
+			ghost.rotation.y = _building_yaw(type, 0.0)
+			if type in ["farm", "granary"]:
+				harvest.apply_finish(ghost)
+			if type == "farm":
+				(ghost.find_child("Ripe rice", true, false) as Node3D).hide()
 			_set_ghost_transparency(ghost)
 			add_child(ghost)
 	_update_ui(true)
@@ -1025,13 +1063,29 @@ func _weather_factor() -> float:
 		"snow": return 0.85
 	return 1.0
 
+func _farm_haul_block(b: Dictionary) -> String:
+	if float(b["stock"].get("grain", 0.0)) > 0.0:
+		if (b["workers"] as Array).is_empty():
+			return "Thiếu người chở lúa về kho"
+		if _storage_used() >= _storage_capacity() - 0.01:
+			return "Kho đầy, ngũ cốc chờ ở ruộng"
+	return ""
+
 func _farm_reason(b: Dictionary) -> String:
+	var blocked := _farm_haul_block(b)
+	if not blocked.is_empty():
+		return blocked
+	if float(b["stock"].get("grain", 0.0)) > 0.0:
+		return "Đã gặt, còn lúa chờ vận chuyển"
 	if float(b["fertility"]) < 0.35:
 		return "Ruộng bạc màu, cần bỏ hóa/luân canh"
 	match String(b["crop_state"]):
 		"fallow": return "Đất bỏ hóa phục hồi màu mỡ"
 		"sown": return "Đã gieo, chờ nảy mầm"
-		"growing": return "Lúa đang lớn (%.0f%%)" % (float(b["crop_growth"]) * 100.0)
+		"growing":
+			if float(b["crop_growth"]) >= 0.82:
+				return "Lúa chín, chờ vụ gặt mùa thu"
+			return "Lúa đang lớn (%.0f%%)" % (float(b["crop_growth"]) * 100.0)
 		"ready": return "Lúa chín, chờ gặt/chở về kho"
 	return ""
 
@@ -1117,11 +1171,15 @@ func _repair_selected() -> void:
 	_update_ui(true)
 
 func _update_farms() -> void:
+	harvest.reset_day()
 	var season := _season_index()
 	for b in _buildings_of_type("farm"):
 		if float(b["construction"]) > 0.0:
 			continue
 		var workers := (b["workers"] as Array).size()
+		# Routine crop progress is shown on selection. Reserve warnings for blocked work.
+		if float(b["condition"]) >= 45.0:
+			b["last_reason"] = ""
 		match season:
 			0:
 				if int(b.get("rest_year", -1)) == int((day - 1) / 28):
@@ -1179,8 +1237,8 @@ func _update_farms() -> void:
 			var accepted := _deposit_to_store("grain", haul)
 			stock["grain"] = float(stock["grain"]) - accepted
 			b["stock"] = stock
-			if accepted < haul - 0.01:
-				b["last_reason"] = "Kho đầy, ngũ cốc chờ ở ruộng"
+			harvest.grain_received(b, accepted)
+		harvest.update_field(b)
 
 func _update_regrowth_and_spoilage() -> void:
 	for key in tiles.keys():
@@ -1616,8 +1674,11 @@ func _refresh_warnings() -> void:
 	if _storage_used() > _storage_capacity() * 0.92:
 		warnings.append("Kho gần đầy (%.0f/%.0f)" % [_storage_used(), _storage_capacity()])
 	for b in buildings:
-		if String(b["last_reason"]) != "":
-			warnings.append("%s: %s" % [_building_name(b), String(b["last_reason"])])
+		var reason := String(b["last_reason"])
+		if reason.is_empty() and b["type"] == "farm":
+			reason = _farm_haul_block(b)
+		if not reason.is_empty():
+			warnings.append("%s: %s" % [_building_name(b), reason])
 		if warnings.size() >= 5:
 			break
 	for f in families:
@@ -1770,7 +1831,7 @@ func _storehouse_pos() -> Vector3:
 
 
 func _update_family(f: Dictionary, delta: float) -> void:
-	var node: Node3D = f["node"]
+	var node: SettlerPresentation = f["node"]
 	f["bob"] = float(f["bob"]) + delta * 7.0
 	match String(f["state"]):
 		"rest":
@@ -1786,6 +1847,7 @@ func _update_family(f: Dictionary, delta: float) -> void:
 		"to_work":
 			var b := _find_building(int(f["work_id"]))
 			if b.is_empty():
+				node.settle()
 				f["state"] = "to_home"
 			elif _move_family(f, _building_pos(b) + Vector3(0.55, 0, 0.55), delta):
 				_deposit_carried_input(f, b)
@@ -1822,12 +1884,13 @@ func _update_family(f: Dictionary, delta: float) -> void:
 
 
 func _move_family(f: Dictionary, target: Vector3, delta: float) -> bool:
-	var node: Node3D = f["node"]
+	var node: SettlerPresentation = f["node"]
 	var to := target - node.position
 	to.y = 0.0
 	var dist := to.length()
 	if dist < 0.08:
 		node.position.y = 0.0
+		node.settle()
 		return true
 	var speed := 1.15
 	var here := _pos_to_hex(node.position)
@@ -1844,6 +1907,7 @@ func _move_family(f: Dictionary, target: Vector3, delta: float) -> bool:
 	node.position += to.normalized() * step
 	node.position.y = absf(sin(float(f["bob"]))) * 0.06
 	node.rotation.y = atan2(to.x, to.z)
+	node.walk(step)
 	return false
 
 
@@ -1878,7 +1942,6 @@ func _produce_trip(f: Dictionary) -> void:
 			out_res = "wood"
 		"farm":
 			# Harvesting runs daily in autumn. Routine trips are for tending the field.
-			b["last_reason"] = _farm_reason(b)
 			return
 		"quarry":
 			var stock2 := _stone_stock_near(b)
@@ -2129,6 +2192,8 @@ func _spawn_mayor_marker() -> void:
 	var capsule := CapsuleMesh.new()
 	capsule.radius = 0.17
 	capsule.height = 0.66
+	capsule.radial_segments = 10
+	capsule.rings = 4
 	body.mesh = capsule
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.45, 0.2, 0.65)
@@ -2140,6 +2205,8 @@ func _spawn_mayor_marker() -> void:
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.13
 	sphere.height = 0.26
+	sphere.radial_segments = 10
+	sphere.rings = 4
 	head.mesh = sphere
 	var skin := StandardMaterial3D.new()
 	skin.albedo_color = Color(0.92, 0.76, 0.6)
