@@ -7,10 +7,10 @@ import { ground } from './ground.js';
 import { landscape } from './landscape.js';
 import { farm, granary } from './state.js';
 
-export function models() {
+export function models(compact = false) {
   const store = bake(barn());
-  const paddy = field();
-  const person = createCarrier();
+  const paddy = field(compact);
+  const person = createCarrier(compact);
   bake(person.root, 'Carrier', (node) => node.name.startsWith('carrier_'));
   return { store, paddy, person };
 }

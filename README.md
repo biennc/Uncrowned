@@ -100,7 +100,12 @@ See `MECHANICS.md` for formulas, update cycles, and how the systems interact.
 ## Project structure
 
 - `main.tscn` and `scripts/main_3d.gd` contain the current 3D hex prototype.
-  A single script handles the simulation, UI, camera, and events.
+  The main script handles the simulation, UI, camera and events.
+- `scripts/village_terrain.gd` batches the ground and water tiles.
+  `scripts/settler_presentation.gd` animates the household models.
+  `scripts/harvest_presentation.gd` shows crop growth, grain left on the field
+  and one round trip for the first field that delivers grain each day.
+  The daily simulation handles the entire transfer, including partial loads.
 - `legacy/legacy_2d.tscn` and `legacy/main_2d.gd` contain the original 2D prototype.
 - `assets/kaykit/` contains the KayKit Medieval Hexagon Pack 1.0 under **CC0**.
   Commercial use is permitted and attribution is optional. See
@@ -109,9 +114,30 @@ See `MECHANICS.md` for formulas, update cycles, and how the systems interact.
 - `DESIGN_ANALYSIS.md` examines *Manor Lords* and explains the prototype’s scope.
 - `MECHANICS.md` documents the simulation, formulas, and update cycles.
 - `STORY.md` covers the Chapter 1 cast, three factions, events, and three faction endings.
-- [Harvest preview](tools/harvest/README.md) contains the standalone 3D scene and reusable models.
+- The [Three.js harvest preview](tools/harvest/README.md) includes an offline
+  scene and the generator for the game models in `assets/harvest/`.
 
 ## Optional quick checks
+
+After importing the project, run these commands from its root with the Godot
+4.8 executable on your path. The first checks farm state and transport. The
+others run rendered camera sweeps in a 1280×720 window at 1× and 4×.
+
+```sh
+godot --headless --path . --script tools/check_harvest.gd
+godot --path . --disable-vsync --resolution 1280x720 --script tools/village_bench.gd
+godot --path . --disable-vsync --resolution 1280x720 --script tools/village_bench.gd -- --crops
+```
+
+Add `-- --captures=<absolute-directory>` to the default sweep to save matching
+views. The default days are 1, 15 and 57. The crop sweep covers days 14, 70
+and 71. Compare repeated `VILLAGE_BENCH` rows using the [P0 protocol](INCOMING.md).
+Each row times 100 rendered frames after 24 warm-up frames, with a fixed
+1/60-second simulation step before the speed multiplier. The scene load time
+and peak Godot allocator usage are process-wide. Use one first-frame sample
+and the final peak from each launch.
+
+The following options run against the game scene directly.
 
 - `-- --self-test` checks construction time, households, satisfaction factors,
   crops, rotation, soil depletion, spoilage, storage, bread, planks, smithing,

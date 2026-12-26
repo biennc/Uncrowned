@@ -8,23 +8,26 @@ Mở `index.html` bằng trình duyệt hỗ trợ WebGL 2. Bản xem chạy tr�
 
 ## Dùng mô hình trong Godot
 
-Thư mục `tools/` được dự án bỏ qua bằng `.gdignore`. Để thử trong một dự án Godot, sao chép các tệp cần dùng từ `models/` vào thư mục tài nguyên mà Godot đang quét, chẳng hạn `res://assets/harvest/`. Các mô hình dùng màu đỉnh, trục Y hướng lên và một đơn vị tương ứng một mét.
+Bản xem WebGL và game Godot dùng chung mã dựng mô hình. `models/` chứa bản chi tiết để xem gần. Game nạp trực tiếp các tệp trong [assets/harvest](../../assets/harvest/). Bản này giảm số lá lúa, hạt và nan gùi để giữ hình dáng rõ ở góc chơi. Các mô hình dùng màu đỉnh và trục Y hướng lên.
 
 | Tệp | Nội dung |
 | --- | --- |
 | `rice-field.glb` | Luống lúa, bờ đất và một góc đã gặt. Gió được tính trong bản xem WebGL. |
 | `granary.glb` | Kho gỗ, ngói, bậc đá, đèn và bao lương thực. Cửa hướng về +Z. |
 | `villager.glb` | Người đeo gùi, các khớp phân cấp và hai hoạt ảnh tại chỗ `Walk_Loaded` và `Walk_Empty`. Nhân vật nhìn về +Z. |
+| `settler.glb` | Mô hình riêng cho các hộ dân trong game. Một lưới dùng chung, UV đánh dấu màu trang phục và nhóm chuyển động của tay chân. |
 
 Mỗi chu kỳ bước đi dài 0,96 m. Để bước chân khớp với tốc độ trong bản xem, đặt hoạt ảnh lặp và di chuyển nút gốc với tốc độ 0,77 m/s khi mang lúa, 1,1 m/s khi quay về. Clip điều khiển trực tiếp các bộ phận cứng của mô hình. Đường đi, đổi hướng và động tác giao nhận do bản xem điều khiển.
 
 ## Tạo lại và kiểm tra
 
-Từ thư mục này, dùng Node.js 22 và chạy lần lượt `npm ci`, `npm run build`, `npm test`. Quá trình build tạo lại `harvest.bundle.js` cho chế độ ngoại tuyến và ba tệp GLB. Phần mã nguồn được chia theo nhiệm vụ.
+Từ thư mục này, dùng Node.js 22 và chạy lần lượt `npm ci`, `npm run build`, `npm run build:game`, `npm test`. Lệnh `build` tạo lại `harvest.bundle.js` và ba tệp GLB chi tiết. Lệnh `build:game` tạo bốn tệp GLB cho Godot. Sau đó mở lại dự án để Godot nhập các tệp đã thay đổi và chạy [kiểm thử trong game](../../README.md#optional-quick-checks).
 
-- `character.js` dựng nhân vật và giải động học chân tay. `field.js` dựng ruộng, bó lúa và gió. `barn.js` dựng kho.
+- `character.js` dựng người gùi và giải động học chân tay. `settler.js` dựng người đại diện từng hộ. `field.js` dựng ruộng, bó lúa và gió. `barn.js` dựng kho.
 - `geo.js`, `landscape.js`, `ground.js` và `world.js` tạo hình học, cây cối, nền đất và bố trí cảnh.
 - `state.js` tính quãng đường, hướng và tải của gùi. `cameras.js`, `lighting.js`, `ui.js` và `main.js` điều khiển góc nhìn, ánh sáng, giao diện và vòng lặp.
 - `build.js` đóng gói Three.js cùng thông báo cấp phép MIT và xuất GLB. `checks.test.js` kiểm tra chu kỳ vận chuyển, chân chạm đất, định dạng, cấu trúc và hoạt ảnh sau khi nạp lại.
 
-Đây là mẫu xem cận cảnh phục vụ thiết kế. Cần đo hiệu năng và giảm chi tiết trước khi dùng nhiều nhân vật hoặc nhiều ruộng cùng lúc trên bản đồ lớn.
+Trong game, lượng lúa được ghi sổ khi cập nhật ngày. Người gùi minh họa một chuyến từ ruộng đầu tiên giao được lúa trong ngày và trở về với gùi trống. Khi kho không nhận được lúa, các bó lúa vẫn ở ruộng. Đến cửa kho không làm tăng kho lần hai.
+
+So sánh ngày 15 trong game ở cùng góc nhìn và độ phân giải 1280 × 720 bằng [ảnh trước](compare/day15-before.png) và [ảnh sau](compare/day15-after.png) khi tích hợp mô hình.
