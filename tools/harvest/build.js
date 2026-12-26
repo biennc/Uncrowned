@@ -6,6 +6,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STRIDE } from './character.js';
 import { models } from './world.js';
 import { createSettler } from './settler.js';
+import { createMayor } from './mayor.js';
 
 // GLTFExporter uses the browser FileReader API to join binary Blob chunks.
 globalThis.FileReader = class {
@@ -84,4 +85,9 @@ person.pose(0,1,0,0);
 await save('rice-field.glb',paddy);
 await save('granary.glb',store);
 await save('villager.glb',person.root,clips);
-if (game) await save('settler.glb',createSettler());
+if (game) {
+  await save('settler.glb',createSettler());
+  for (const name of ['marta', 'tobin', 'rurik']) {
+    await save(`mayor-${name}.glb`, createMayor(name));
+  }
+}

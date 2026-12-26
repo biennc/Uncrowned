@@ -95,14 +95,18 @@ See `MECHANICS.md` for formulas, update cycles, and how the systems interact.
   defended villages. Casualties affect the households that sent people to
   fight. You can ransom prisoners, hand them over to Alder, or settle them as
   tenant farmers.
-- **The mayor and Chapter 1 storyline** remain in place. See `STORY.md`.
+- **The mayor** walks the village after appointment. Look for Marta's white
+  coif and ledger, Tobin's feathered hat and satchel, or Rurik's crested
+  helmet. All three wear a purple mantle and gold badge. See [Chapter 1](STORY.md).
 
 ## Project structure
 
 - `main.tscn` and `scripts/main_3d.gd` contain the current 3D hex prototype.
   The main script handles the simulation, UI, camera and events.
 - `scripts/village_terrain.gd` batches the ground and water tiles.
-  `scripts/settler_presentation.gd` animates the household models.
+  `scripts/settler_presentation.gd` animates the households and mayor using
+  distance walked. They share the grid in `scripts/village_paths.gd`.
+  Visible detours and stops leave trip timing and patrol decisions unchanged.
   `scripts/harvest_presentation.gd` shows crop growth, grain left on the field
   and one round trip for the first field that delivers grain each day.
   The daily simulation handles the entire transfer, including partial loads.
@@ -120,13 +124,14 @@ See `MECHANICS.md` for formulas, update cycles, and how the systems interact.
 ## Optional quick checks
 
 After importing the project, run these commands from its root with the Godot
-4.8 executable on your path. The two headless checks cover farm transport
-and household movement. The other commands run rendered camera sweeps in
+4.8 executable on your path. The headless checks cover farm transport,
+household movement and the mayor. The other commands run rendered camera sweeps in
 a 1280×720 window at 1× and 4×.
 
 ```sh
 godot --headless --path . --script tools/check_harvest.gd
 godot --headless --path . --script tools/check_village_paths.gd
+godot --headless --path . --script tools/check_mayor.gd
 godot --path . --disable-vsync --resolution 1280x720 --script tools/village_bench.gd
 godot --path . --disable-vsync --resolution 1280x720 --script tools/village_bench.gd -- --crops
 ```
@@ -137,6 +142,10 @@ than 0.28 world units on each frame. It also checks arrival timing, changes
 of assignment, militia, new construction and immigration. To measure an
 older imported checkout, point `--path` at it, pass the absolute path of
 the new check to `--script` and append `-- --measure-only`.
+
+The mayor check tests all three appointments, mesh reuse, patrol timing,
+pause and rerouting after construction. On the same days and speeds it
+checks clearance from buildings and counts close passes with households.
 
 Add `-- --captures=<absolute-directory>` to the default sweep to save matching
 views. The default days are 1, 15 and 57. The crop sweep covers days 14, 70

@@ -37,25 +37,29 @@ void fragment() {
 }
 """
 
-static var _model_mesh: Mesh
+static var _model_meshes: Dictionary[String, Mesh]
 static var _material: ShaderMaterial
+var _body_scale: float
 var _distance := 0.0
 var _walking := false
 
 
-func _init(dye: Color) -> void:
-	if _model_mesh == null:
-		var scene: PackedScene = load(MODEL)
+func _init(dye: Color, model_path := MODEL, body_scale := 1.0) -> void:
+	if not _model_meshes.has(model_path):
+		var scene: PackedScene = load(model_path)
 		var model := scene.instantiate()
 		var surface := model.find_child("SettlerMesh", true, false) as MeshInstance3D
-		_model_mesh = surface.mesh
+		_model_meshes[model_path] = surface.mesh
 		model.free()
+	if _material == null:
 		var shader := Shader.new()
 		shader.code = SETTLER_SHADER
 		_material = ShaderMaterial.new()
 		_material.shader = shader
-	mesh = _model_mesh
+	mesh = _model_meshes[model_path]
 	material_override = _material
+	_body_scale = body_scale
+	scale = Vector3.ONE * body_scale
 	extra_cull_margin = 0.20
 	set_instance_shader_parameter("tunic", dye)
 
@@ -74,10 +78,11 @@ func walk(step: float) -> void:
 func follow_ground(next: Vector3, distance: float, delta: float) -> void:
 	var heading := next - position
 	position = next
-	position.y = pow(sin(TAU * (_distance + distance) / STRIDE), 2.0) * 0.035
+	var step := distance / _body_scale
+	position.y = pow(sin(TAU * (_distance + step) / STRIDE), 2.0) * 0.035 * _body_scale
 	if heading.x * heading.x + heading.z * heading.z > 0.000001:
 		rotation.y = rotate_toward(rotation.y, atan2(heading.x, heading.z), delta * 13.0)
-	walk(distance)
+	walk(step)
 
 
 func settle() -> void:
@@ -92,9 +97,10 @@ func settle() -> void:
 
 func _foot(phase: float) -> Vector2:
 	var reach := STRIDE * STANCE * 0.5
-	# Cancel the household marker's existing bob at ground contact.
+	# Cancel the model's bob in local coordinates at ground contact.
+	var bob := position.y / _body_scale
 	if phase < STANCE:
-		return Vector2(reach - phase * STRIDE, -position.y)
+		return Vector2(reach - phase * STRIDE, -bob)
 	var swing := (phase - STANCE) / (1.0 - STANCE)
 	return Vector2(lerpf(-reach, reach, smoothstep(0.0, 1.0, swing)),
-		sin(PI * swing) * 0.078 - position.y)
+		sin(PI * swing) * 0.078 - bob)

@@ -120,3 +120,38 @@ test('game settler fits one dyed mesh with complete gait groups', async () => {
   assert.deepEqual([...parts].sort(), [0, .25, .5, .75, 1]);
   assert.deepEqual([...dyes].sort(), [0, 1]);
 });
+
+for (const name of ['marta', 'tobin', 'rurik']) {
+  test(`game mayor ${name} fits one grounded mesh with complete gait groups`, async () => {
+    const buffer = await readFile(`../../assets/harvest/mayor-${name}.glb`);
+    const report = await validateBytes(buffer);
+    assert.equal(report.issues.numErrors + report.issues.numWarnings, 0, JSON.stringify(report.issues.messages));
+    const { scene, animations } = await new GLTFLoader().parseAsync(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength), '');
+    const meshes = [];
+    scene.traverse(node => { if (node.isMesh) meshes.push(node); });
+    assert.equal(meshes.length, 1);
+    assert.equal(animations.length, 0);
+    const [mayor] = meshes;
+    assert.equal(mayor.name, 'SettlerMesh');
+    assert.ok(mayor.geometry.index.count / 3 <= 2300);
+    assert.ok(mayor.geometry.hasAttribute('color') && mayor.material.vertexColors);
+
+    const bounds = new T.Box3().setFromObject(mayor, true);
+    assert.ok(Math.abs(bounds.min.y) < .001 && bounds.max.y >= .80 && bounds.max.y <= .94);
+    assert.ok(bounds.min.x >= -.30 && bounds.max.x <= .30);
+    assert.ok(bounds.min.z >= -.20 && bounds.max.z <= .22);
+
+    const { position, uv } = mayor.geometry.attributes;
+    const bottoms = new Map();
+    for (let i = 0; i < uv.count; i++) {
+      const part = uv.getX(i);
+      const y = position.getY(i);
+      assert.equal(uv.getY(i), 0);
+      bottoms.set(part, Math.min(bottoms.get(part) ?? Infinity, y));
+      if (part > 0) assert.equal(Math.sign(position.getX(i)), part === .25 || part === .75 ? -1 : 1);
+    }
+    assert.deepEqual([...bottoms.keys()].sort(), [0, .25, .5, .75, 1]);
+    for (const part of [.25, .5]) assert.ok(Math.abs(bottoms.get(part)) < .001);
+    for (const part of [0, .75, 1]) assert.ok(bottoms.get(part) >= .20);
+  });
+}
