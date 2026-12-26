@@ -208,6 +208,7 @@ var world_root: Node3D
 var village_terrain := VillageTerrain.new()
 var harvest: HarvestPresentation
 var village_paths: VillagePaths
+var _work_timber := {}  # Lumber site ID to nearby timber availability.
 
 var resource_label: Label
 var objective_label: Label
@@ -1015,6 +1016,7 @@ func _forest_stock_near(b: Dictionary) -> float:
 	return total
 
 func _consume_forest_near(b: Dictionary, amount: float) -> void:
+	_work_timber.clear()
 	var left := amount
 	var keys: Array[Vector2i] = [b["key"]]
 	keys.append_array(_neighbors(b["key"]))
@@ -1266,6 +1268,7 @@ func _update_farms() -> void:
 		harvest.update_field(b)
 
 func _update_regrowth_and_spoilage() -> void:
+	_work_timber.clear()
 	for key in tiles.keys():
 		if String(tiles[key]["terrain"]) == "forest":
 			var stock := float(tiles[key]["forest_stock"])
@@ -1886,6 +1889,56 @@ func _storehouse_pos() -> Vector3:
 	return _hex_pos(Vector2i(0, 0))
 
 
+func _present_family_work(f: Dictionary, delta: float) -> void:
+	var node: SettlerPresentation = f["node"]
+	var leg: VillagePaths.Leg = f["walking_leg"]
+	if node.is_walking() or not node.visible or leg.mode != &"to_work" \
+			or leg.next < leg.points.size() or not leg.slot.is_finite():
+		node.clear_work()
+		return
+	# A work snapshot reserves a spot without a trip. A failed live plan has a goal.
+	if leg.goal != Vector3.INF and leg.points.is_empty():
+		node.clear_work()
+		return
+	var site := _find_building(int(f["work_id"]))
+	if site.is_empty() or float(site["construction"]) > 0.0 or (militia_active and _family_in_militia(f)):
+		node.clear_work()
+		return
+	var center := _building_pos(site)
+	if leg.center != center or leg.slot.distance_squared_to(center) > 1.50 * 1.50 \
+			or node.position.distance_squared_to(center) > 1.50 * 1.50 \
+			or node.position.distance_squared_to(leg.slot) > 0.26 * 0.26:
+		node.clear_work()
+		return
+	var tool := _work_tool(site)
+	if tool == 0.0:
+		node.clear_work()
+	elif not event_open:
+		# Chop tangentially at the camp edge. Paired lumber workers face away from one another.
+		var angle := 0.0
+		if tool == SettlerPresentation.AXE:
+			angle = 1.22 if (site["workers"] as Array).find(f["id"]) == 0 else -1.82
+		node.work(tool, center, angle, float(f["bob"]) / 7.0, delta)
+
+
+func _work_tool(site: Dictionary) -> float:
+	match String(site["type"]):
+		"farm":
+			if _is_winter() or bool(site["fallow"]) or int(site["rest_year"]) == int((day - 1) / 28):
+				return 0.0
+			var crop: String = site["crop_state"]
+			if crop == "sown" or crop == "growing" or (crop == "fallow" and _season_index() == 0
+					and int(site["sown_year"]) != int((day - 1) / 28)):
+				return SettlerPresentation.HOE
+		"lumber":
+			var id: int = site["id"]
+			if not _work_timber.has(id):
+				_work_timber[id] = _forest_stock_near(site) > 0.0
+			if _work_timber[id]:
+				return SettlerPresentation.AXE
+	return 0.0
+
+
 func _update_family(f: Dictionary, delta: float, present: bool) -> void:
 	f["bob"] = float(f["bob"]) + delta * 7.0
 	match String(f["state"]):
@@ -1908,6 +1961,8 @@ func _update_family(f: Dictionary, delta: float, present: bool) -> void:
 				_deposit_carried_input(f, b)
 				f["state"] = "working"
 				f["timer"] = 4.0
+				if present:
+					_present_family_work(f, delta)
 		"working":
 			if present:
 				village_paths.coast(f, delta)
@@ -1915,6 +1970,10 @@ func _update_family(f: Dictionary, delta: float, present: bool) -> void:
 			if float(f["timer"]) <= 0.0:
 				_produce_trip(f)
 				f["state"] = "to_store"
+				if present:
+					(f["node"] as SettlerPresentation).clear_work()
+			elif present:
+				_present_family_work(f, delta)
 		"to_store":
 			if _move_family(f, _storehouse_pos() + Vector3(0.7, 0, 0.7), _storehouse_pos(), delta, present):
 				_finish_work(f)
@@ -2110,6 +2169,7 @@ func _assign_family(f: Dictionary, b: Dictionary) -> void:
 
 
 func _unassign_family(f: Dictionary) -> void:
+	(f["node"] as SettlerPresentation).clear_work()
 	var old := _find_building(int(f["work_id"]))
 	if not old.is_empty():
 		(old["workers"] as Array).erase(int(f["id"]))
@@ -2685,6 +2745,11 @@ func _check_victory() -> void:
 
 # ---------------------------------------------------------------- helpers
 func _find_building(id: int) -> Dictionary:
+	# Building IDs usually follow insertion order. Keep the search for gaps.
+	if id > 0 and id <= buildings.size():
+		var indexed := buildings[id - 1]
+		if int(indexed["id"]) == id:
+			return indexed
 	for b in buildings:
 		if int(b["id"]) == id:
 			return b
@@ -2744,6 +2809,7 @@ func _toggle_militia() -> void:
 		for f in families:
 			if String(f["state"]) in ["rest", "to_work", "working", "to_store"]:
 				f["state"] = "to_muster"
+				(f["node"] as SettlerPresentation).clear_work()
 	else:
 		_add_log("Giải tán dân quân, dân làng trở lại làm việc.")
 	_update_ui(true)
@@ -3343,6 +3409,8 @@ func _auto_policy_day() -> void:
 
 func _simulate_days(count: int, use_policy: bool, present := true) -> void:
 	auto_policy = use_policy
+	for f in families:
+		(f["node"] as SettlerPresentation).clear_work()
 	for i in count:
 		day += 1
 		if use_policy:

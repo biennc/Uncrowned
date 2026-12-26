@@ -188,6 +188,9 @@ func place(family: Dictionary, goal: Vector3, center: Vector3, mode: StringName)
 		node.position = pick
 		node.show()
 	leg.slot = pick
+	leg.center = center
+	leg.mode = mode
+	node.clear_work()
 	node.settle()
 
 
@@ -235,11 +238,27 @@ func _plan(leg: Leg, from: Vector3, goal: Vector3, center: Vector3, mode: String
 
 
 func _choose_route(start: Vector3, center: Vector3, slots: PackedVector3Array, leg: Leg, new_trip: bool) -> PackedVector2Array:
+	if slots.is_empty():
+		return PackedVector2Array()
+	# Only slots within clearance of this set of candidates can affect their scores.
+	var bounds := AABB(slots[0], Vector3.ZERO)
+	for slot in slots:
+		bounds = bounds.expand(slot)
+	bounds = bounds.grow(SLOT_SPACE + 0.0001)
+	var reservations := PackedVector3Array()
+	for family in _families:
+		var other: Leg = family["walking_leg"]
+		if other != leg and other.slot.is_finite() and bounds.has_point(other.slot):
+			reservations.append(other.slot)
 	var scores: Array[float] = []
 	var order: Array[int] = []
 	for i in slots.size():
 		var slot := slots[i]
-		var reserved := 5.0 if not _slot_available(slot, leg) else 0.0
+		var reserved := 0.0
+		for occupied_slot in reservations:
+			if slot.distance_squared_to(occupied_slot) < SLOT_SPACE * SLOT_SPACE:
+				reserved = 5.0
+				break
 		var distance := start.distance_to(slot)
 		var same_place := 1.0 if new_trip and distance < 0.40 else 0.0
 		var visitor := 2.0 if _visiting(slot) else 0.0
@@ -443,13 +462,17 @@ func _visitor_on_track(from: Vector3, to: Vector3) -> Vector3:
 	var length := track.length_squared()
 	if length <= 0.0:
 		return Vector3.INF
+	var reach := sqrt(length) + VISITOR_SPACE
+	var bound := reach * reach
 	for i in _visitors.size():
-		if _visitors[i] == Vector3.INF:
+		var visitor := _visitors[i]
+		if visitor == Vector3.INF:
 			continue
-		if _crowds_track(_visitors[i], from, track, length, VISITOR_SPACE):
-			return _visitors[i]
-		if _crowds_track(_visitor_ahead[i], from, track, length, VISITOR_SPACE):
-			return _visitor_ahead[i]
+		if from.distance_squared_to(visitor) <= bound and _crowds_track(visitor, from, track, length, VISITOR_SPACE):
+			return visitor
+		var ahead := _visitor_ahead[i]
+		if from.distance_squared_to(ahead) <= bound and _crowds_track(ahead, from, track, length, VISITOR_SPACE):
+			return ahead
 	return Vector3.INF
 
 
@@ -507,12 +530,12 @@ func _traffic(node: Settler, from: Vector3, to: Vector3, include_touching := fal
 	var touching: Variant = null
 	for family in _families:
 		var other: Settler = family["node"]
-		if other == node or not other.visible:
+		if other == node:
 			continue
 		var nearby := other.position
 		nearby.y = 0.0
 		var gap := from.distance_squared_to(nearby)
-		if gap > bound:
+		if gap > bound or not other.visible:
 			continue
 		if _crowds_track(nearby, from, track, length, SPACE):
 			return family

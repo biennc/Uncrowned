@@ -96,7 +96,7 @@ for (const directory of ['models', '../../assets/harvest']) {
   }
 }
 
-test('game settler fits one dyed mesh with complete gait groups', async () => {
+test('game settler fits one dyed mesh with complete gait and work groups', async () => {
   const buffer = await readFile('../../assets/harvest/settler.glb');
   const report = await validateBytes(buffer);
   assert.equal(report.issues.numErrors + report.issues.numWarnings, 0, JSON.stringify(report.issues.messages));
@@ -106,19 +106,52 @@ test('game settler fits one dyed mesh with complete gait groups', async () => {
   assert.equal(meshes.length, 1);
   const [settler] = meshes;
   assert.equal(settler.name, 'SettlerMesh');
-  assert.ok(settler.geometry.index.count / 3 <= 1200);
+  assert.ok(settler.geometry.index.count / 3 <= 1120);
   assert.ok(settler.geometry.hasAttribute('color') && settler.material.vertexColors);
   const bounds = new T.Box3().setFromObject(settler, true);
   assert.ok(Math.abs(bounds.min.y) < .001 && bounds.max.y >= .75 && bounds.max.y <= .85);
-  const uv = settler.geometry.getAttribute('uv');
-  const parts = new Set();
+  const { uv, position, color } = settler.geometry.attributes;
+  const parts = new Map();
   const dyes = new Set();
   for (let i = 0; i < uv.count; i++) {
-    parts.add(uv.getX(i));
+    const motion = uv.getX(i);
+    if (!parts.has(motion)) parts.set(motion, []);
+    parts.get(motion).push(i);
     dyes.add(uv.getY(i));
   }
-  assert.deepEqual([...parts].sort(), [0, .25, .5, .75, 1]);
+  assert.deepEqual([...parts.keys()].sort(), [0, .25, .5, .75, 1, 1.25, 1.5, 1.75]);
   assert.deepEqual([...dyes].sort(), [0, 1]);
+  const hand = new T.Vector3(.186, .340, .003);
+  for (const tool of [1.25, 1.5]) {
+    const vertices = parts.get(tool);
+    assert.ok(vertices.every(i => uv.getY(i) === 0));
+    const warm = vertices.filter(i => color.getX(i) > color.getZ(i) * 1.4);
+    const metal = vertices.filter(i => color.getZ(i) > color.getX(i));
+    assert.ok(warm.some(i => position.getZ(i) < hand.z));
+    assert.ok(new Set(warm.map(i => color.getX(i))).size >= 2, 'wood handle and grip binding');
+    const wrap = warm.filter(i => color.getX(i) < .16);
+    const grip = new T.Box3().setFromPoints(wrap.map(i =>
+      new T.Vector3().fromBufferAttribute(position, i)));
+    assert.ok(grip.containsPoint(hand));
+    assert.ok(grip.getSize(new T.Vector3()).x < .05, 'the bound handle fits the palm');
+    assert.ok(metal.some(i => color.getY(i) > .5), 'bright cutting edge');
+    assert.ok(metal.some(i => color.getY(i) < .3), 'dark metal socket');
+    assert.ok(metal.every(i => position.getZ(i) > hand.z + .37));
+
+    const blade = new T.Box3().setFromPoints(metal.map(i =>
+      new T.Vector3().fromBufferAttribute(position, i)));
+    const dimensions = blade.getSize(new T.Vector3());
+    if (tool === 1.25) {
+      assert.ok(dimensions.x > .23 && dimensions.x > dimensions.y * 2);
+    } else {
+      assert.ok(dimensions.y > .21 && dimensions.y > dimensions.x * 3);
+      assert.ok(dimensions.z > .135, 'the axe cheek flares into a wedge');
+    }
+  }
+  const log = parts.get(1.75);
+  assert.ok(log.every(i => uv.getY(i) === 0));
+  assert.ok(log.some(i => position.getY(i) < .001 && color.getX(i) < .3), 'grounded bark');
+  assert.ok(log.some(i => position.getY(i) > .10 && color.getX(i) > .5), 'exposed cut surface');
 });
 
 for (const name of ['marta', 'tobin', 'rurik']) {
