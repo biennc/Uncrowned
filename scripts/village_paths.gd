@@ -1,11 +1,12 @@
 extends RefCounted
-## Shared walking surface for the household meshes. Simulation trips keep their own positions.
+## Shared walking surface for the village meshes. Simulation trips keep their own positions.
 
 const CELL := 0.18
 const SPACE := 0.31
 const SLOT_SPACE := 0.36
 const VISITOR_SPACE := 0.43
 const MAX_PACE := 2.50
+const PATROL_PACE := 1.35
 const Harvest := preload("res://scripts/harvest_presentation.gd")
 const Settler := preload("res://scripts/settler_presentation.gd")
 
@@ -118,6 +119,59 @@ func _block(pos: Vector3, radius: float) -> void:
 			if not _grid.is_point_solid(cell) and _point(cell).distance_squared_to(pos) < radius * radius:
 				_grid.set_point_solid(cell)
 				_layout_blocks.append(cell)
+
+
+func place_patrol(node: Settler, goal: Vector3) -> void:
+	prepare()
+	var start := _nearest_free(goal)
+	node.visible = start != Vector3.INF
+	if node.visible:
+		node.position = start
+	node.settle()
+
+
+func move_patrol(node: Settler, leg: Leg, goal: Vector3, delta: float) -> void:
+	prepare()
+	var pos := _flat(node.position)
+	var budget := PATROL_PACE * delta
+	if leg.goal != goal or leg.revision != _revision:
+		leg.goal = goal
+		leg.revision = _revision
+		leg.next = 0
+		leg.points.clear()
+		var start := _nearest_free(pos)
+		var target := _nearest_free(goal)
+		if start != Vector3.INF and target != Vector3.INF:
+			if not node.visible or not _walkable(_cell(pos)):
+				pos = start
+				node.position = start
+				node.show()
+			var route := _grid.get_point_path(_cell(start), _cell(target))
+			leg.points = _shorten(pos, route)
+	elif leg.next < leg.points.size():
+		var to := leg.points[leg.next] - pos
+		var heading := to.normalized()
+		var neighbor: Variant = _traffic(node, pos, pos + heading * minf(0.55, to.length()))
+		# Follow traffic in a narrow lane. Standing households can still make
+		# way through the visitor logic in their own routes.
+		if neighbor != null and neighbor["walking_leg"].walking:
+			budget = _pass_or_queue(neighbor, pos, heading, budget, budget)
+	var walked := 0.0
+	while budget > 0.0 and leg.next < leg.points.size():
+		var point := leg.points[leg.next]
+		var next := pos.move_toward(point, budget)
+		var step := pos.distance_to(next)
+		walked += step
+		budget -= step
+		pos = next
+		if next == point:
+			leg.next += 1
+		else:
+			break
+	if walked > 0.0:
+		node.follow_ground(pos, walked, delta)
+	else:
+		node.settle()
 
 
 func place(family: Dictionary, goal: Vector3, center: Vector3, mode: StringName) -> void:
@@ -447,15 +501,23 @@ func _traffic(node: Settler, from: Vector3, to: Vector3, include_touching := fal
 	var length := track.length_squared()
 	if length <= 0.0:
 		return null
+	# A household beyond the track length plus its clearance cannot crowd it.
+	var reach := sqrt(length) + SPACE
+	var bound := reach * reach
 	var touching: Variant = null
 	for family in _families:
 		var other: Settler = family["node"]
-		if other != node and other.visible:
-			var nearby := _flat(other.position)
-			if _crowds_track(nearby, from, track, length, SPACE):
-				return family
-			if include_touching and touching == null and from.distance_squared_to(nearby) < SPACE * SPACE:
-				touching = family
+		if other == node or not other.visible:
+			continue
+		var nearby := other.position
+		nearby.y = 0.0
+		var gap := from.distance_squared_to(nearby)
+		if gap > bound:
+			continue
+		if _crowds_track(nearby, from, track, length, SPACE):
+			return family
+		if include_touching and touching == null and gap < SPACE * SPACE:
+			touching = family
 	return touching
 
 

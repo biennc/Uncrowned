@@ -73,6 +73,21 @@ const WEATHER_NAMES := {"clear": "trời quang", "rain": "mưa", "drought": "h�
 	"frost": "sương giá", "storm": "bão/mưa lớn", "snow": "tuyết"}
 const TAX_NAMES := ["thấp", "trung bình", "cao"]
 const CLASS_NAMES := ["nông dân tự do", "tá điền", "thợ thủ công", "thương nhân", "giáo sĩ"]
+const MAYOR_HOME := Vector3(1.1, 0, 1.1)
+const MAYOR_WEST := Vector3(-1.2, 0, 0.8)
+const MAYOR_NORTH := Vector3(0.6, 0, -1.3)
+const MAYOR_HOME_APPROACH := Vector3(1.80, 0, 1.44)
+# Leave the narrow delivery lanes open while the mayor stops.
+const MAYOR_APPROACHES := {
+	MAYOR_HOME: MAYOR_HOME_APPROACH,
+	MAYOR_WEST: Vector3(-0.54, 0, 0.72),
+	MAYOR_NORTH: Vector3(0, 0, -1.62),
+}
+const MAYOR_MODELS := {
+	"marta": "res://assets/harvest/mayor-marta.glb",
+	"tobin": "res://assets/harvest/mayor-tobin.glb",
+	"rurik": "res://assets/harvest/mayor-rurik.glb",
+}
 const MAYOR_CANDIDATES := {
 	"marta": {
 		"name": "Marta Bram", "family": "Nhà Bram", "role": "Quản trị",
@@ -131,7 +146,9 @@ var approval := 65.0
 var relations := {"alder": 0, "church": 0, "council": 0}
 var mayor_id := ""
 var mayor_loyalty := 0
-var mayor_node: Node3D
+var mayor_node: SettlerPresentation
+var mayor_leg: VillagePaths.Leg
+var mayor_travel_pos := Vector3.ZERO
 var mayor_target := Vector3.ZERO
 var mayor_timer := 0.0
 var mayor_event_done := false
@@ -2225,71 +2242,37 @@ func _appoint_mayor(id: String, silent := false) -> void:
 
 func _spawn_mayor_marker() -> void:
 	if mayor_node != null:
+		world_root.remove_child(mayor_node)
 		mayor_node.queue_free()
-	mayor_node = Node3D.new()
-	var body := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.17
-	capsule.height = 0.66
-	capsule.radial_segments = 10
-	capsule.rings = 4
-	body.mesh = capsule
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.45, 0.2, 0.65)
-	body.material_override = mat
-	body.position.y = 0.42
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	mayor_node.add_child(body)
-	var head := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.13
-	sphere.height = 0.26
-	sphere.radial_segments = 10
-	sphere.rings = 4
-	head.mesh = sphere
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.92, 0.76, 0.6)
-	head.material_override = skin
-	head.position.y = 0.88
-	mayor_node.add_child(head)
-	var hat := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.02
-	cone.bottom_radius = 0.2
-	cone.height = 0.3
-	cone.radial_segments = 12
-	hat.mesh = cone
-	var gold := StandardMaterial3D.new()
-	gold.albedo_color = Color(0.95, 0.75, 0.2)
-	hat.material_override = gold
-	hat.position.y = 1.1
-	mayor_node.add_child(hat)
-	mayor_node.position = _storehouse_pos() + Vector3(1.1, 0, 1.1)
-	mayor_target = mayor_node.position
+	mayor_node = SettlerPresentation.new(Color.WHITE, MAYOR_MODELS[mayor_id], 1.25)
+	mayor_node.name = "Mayor"
+	mayor_leg = VillagePaths.Leg.new()
+	mayor_travel_pos = _storehouse_pos() + MAYOR_HOME
+	mayor_target = mayor_travel_pos
 	world_root.add_child(mayor_node)
+	village_paths.place_patrol(mayor_node, _storehouse_pos() + MAYOR_HOME_APPROACH)
 
 
 func _update_mayor_marker(delta: float) -> void:
 	if mayor_node == null:
 		return
+	var storehouse := _storehouse_pos()
 	mayor_timer -= delta
-	var to := mayor_target - mayor_node.position
-	to.y = 0.0
+	var to := mayor_target - mayor_travel_pos
 	if to.length() < 0.1:
-		mayor_node.position.y = 0.0
 		if mayor_timer <= 0.0:
 			mayor_timer = rng.randf_range(2.0, 4.0)
-			var spots: Array[Vector3] = [_storehouse_pos() + Vector3(1.1, 0, 1.1),
-				_storehouse_pos() + Vector3(-1.2, 0, 0.8),
-				_storehouse_pos() + Vector3(0.6, 0, -1.3)]
+			var spots: Array[Vector3] = [storehouse + MAYOR_HOME,
+				storehouse + MAYOR_WEST, storehouse + MAYOR_NORTH]
 			var markets := _buildings_of_type("market")
 			if markets.size() > 0:
 				spots.append(_building_pos(markets[0]) + Vector3(0.8, 0, 0.8))
 			mayor_target = spots[rng.randi_range(0, spots.size() - 1)]
-		return
-	mayor_node.position += to.normalized() * minf(to.length(), 0.9 * delta)
-	mayor_node.position.y = absf(sin(Time.get_ticks_msec() * 0.008)) * 0.05
-	mayor_node.rotation.y = atan2(to.x, to.z)
+	else:
+		mayor_travel_pos += to.normalized() * minf(to.length(), 0.9 * delta)
+	var offset := mayor_target - storehouse
+	var approach: Vector3 = MAYOR_APPROACHES.get(offset, offset)
+	village_paths.move_patrol(mayor_node, mayor_leg, storehouse + approach, delta)
 
 
 func _show_mayor_event(replacing: bool) -> void:
